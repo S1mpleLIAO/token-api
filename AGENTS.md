@@ -2,6 +2,22 @@
 
 Keep replies to what the task needs; leave out unrequested asides and suggestions.
 
+## token-api 项目协作约定
+
+### 先暂存，等用户确认后再提交 main
+
+1. 开工前检查当前分支、工作区和暂存区，保留用户已有的改动。此流程适用于代码、插件、配置和文档，包括本文件。
+2. 完成修改和验证后，用 `git add -- <路径>` 或按变更块只暂存本次改动。检查 `git diff --cached` 和 `git diff --cached --check`，向用户说明暂存内容、测试结果、未验证项和部署状态，然后停在暂存状态。
+3. 只有用户明确确认本次变更后，才可按确认范围提交到 `main` 并推送到 `origin/main`。开发、测试、部署授权和上次的确认均不代替本次确认。确认后若内容有变，先展示新增差异，再等用户确认。
+4. 提交前复核暂存内容，排除无关改动。使用部署服务器的 Git 账号推送到 `S1mpleLIAO/token-api`，推送后核对远端提交 ID。`upstream` 指向 `QuantumNous/new-api`，仅用于拉取官方更新。保留上游历史，禁止强制推送。
+
+### 部署、插件与计费
+
+- 密钥、令牌、数据库连接串、带签名的下载链接、运行日志和生成的测试媒体留在仓库外。汇报和提交前检查敏感信息。
+- 自研动态任务插件放在 `plugins/external/<插件名>/`，复用网关的轮询、计费和下载机制。部署后核对实际激活的版本和源码，分别说明部署状态和 Git 状态。
+- 付费测试按用户指定的模型、数量、时长和分辨率执行。优先复用已有任务验证查询和下载，提交超时先核实是否已接单，避免重复扣费。
+- 涉及计费时，逐笔核对上游可用余额和冻结金额、平台额度变化和消费日志。按实例实际汇率和额度单位折算，区分预扣与最终结算，注明取整差额。
+
 ## Overview
 
 This is an AI API gateway/proxy built with Go. It aggregates 40+ upstream AI providers (OpenAI, Claude, Gemini, Azure, AWS Bedrock, etc.) behind a unified API, with user management, billing, rate limiting, and an admin dashboard.

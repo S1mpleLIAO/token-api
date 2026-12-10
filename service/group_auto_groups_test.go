@@ -70,3 +70,11 @@ func TestGetRequestAutoGroupsDoesNotFallBackAfterPermissionChange(t *testing.T) 
 
 	assert.Empty(t, groups)
 }
+
+func TestVisibleGroupsKeepLegacyTokenRouting(t *testing.T) {
+	configureRequestAutoGroupsTest(t)
+	require.NoError(t, setting.UpdateUserUsableGroupsByJSONString(`{"vip":"VIP","U-serve":"Media","yz":"Video"}`))
+	assert.Equal(t, map[string]string{"U-serve": "Media", "yz": "Video"}, GetVisibleUserGroups("default"))
+	assert.Empty(t, GetVisibleAutoGroups("default"))
+	assert.True(t, IsUserSelectableGroup("default", "default"))
+}

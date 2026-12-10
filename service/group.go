@@ -1,6 +1,7 @@
 package service
 
 import (
+	"slices"
 	"strings"
 
 	"github.com/QuantumNous/new-api/common"
@@ -48,6 +49,23 @@ func GetUserUsableGroups(userGroup string) map[string]string {
 		}
 	}
 	return groupsCopy
+}
+
+// Legacy routing groups remain valid for existing tokens but are not advertised.
+func hiddenCatalogGroup(group string) bool { return group == "default" || group == "vip" }
+
+func GetVisibleUserGroups(userGroup string) map[string]string {
+	groups := GetUserUsableGroups(userGroup)
+	for g := range groups {
+		if hiddenCatalogGroup(g) {
+			delete(groups, g)
+		}
+	}
+	return groups
+}
+
+func GetVisibleAutoGroups(userGroup string) []string {
+	return slices.DeleteFunc(GetUserAutoGroup(userGroup), hiddenCatalogGroup)
 }
 
 func GroupInUserUsableGroups(userGroup, groupName string) bool {

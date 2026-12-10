@@ -30,7 +30,10 @@ function fallbackCopyToClipboard(text: string): boolean {
   textArea.style.opacity = '0'
   textArea.setAttribute('readonly', '')
 
-  document.body.appendChild(textArea)
+  // Keep the temporary selection inside the active dialog's focus trap.
+  const container =
+    document.activeElement?.closest('[role="dialog"]') ?? document.body
+  container.appendChild(textArea)
 
   try {
     // Select the text
@@ -49,7 +52,7 @@ function fallbackCopyToClipboard(text: string): boolean {
 
     // Execute copy command
     const successful = document.execCommand('copy')
-    document.body.removeChild(textArea)
+    textArea.remove()
     // Clear selection ranges for better UX
     const selectionAfter = window.getSelection()
     if (selectionAfter) {
@@ -60,7 +63,7 @@ function fallbackCopyToClipboard(text: string): boolean {
   } catch (err) {
     // eslint-disable-next-line no-console
     console.error('Fallback copy failed:', err)
-    document.body.removeChild(textArea)
+    textArea.remove()
     return false
   }
 }

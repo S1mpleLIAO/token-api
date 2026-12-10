@@ -1,0 +1,93 @@
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import type { PricingModel } from '../types'
+import { getTaskPricingDisplayTiers } from './task-matrix-display'
+
+const yingzuo = ['480p', '768p', '1080p', '4k']
+export function videoResolutions(name: string): string[] {
+  switch (name) {
+    case 'minimax-h3-fast':
+    case 'minimax-h3-cinema':
+      return yingzuo
+    case 'MiniMax-H3':
+      return ['768p', '2K']
+    case 'wan3.0-video':
+      return ['480p', '720p', '1080p']
+    default:
+      return []
+  }
+}
+
+// ModelVerse shares one enum across several models. Restrict the matrix before
+// expanding its fallback tier, or Wan would also advertise MiniMax's 2K tier.
+export function videoPricing(model: PricingModel): PricingModel {
+  const resolutions = videoResolutions(model.model_name)
+  if (!resolutions.length) return model
+  const key = resolutions === yingzuo ? 'yingzuo' : 'modelverse'
+  const variant = model.billing_plugin_variants?.find(
+    (v) => v.plugin_key === key && v.billing_expr
+  )
+  if (!variant?.billing_usage_schema?.resolution_tier) return model
+  const schema = {
+    ...variant.billing_usage_schema,
+    resolution_tier: {
+      ...variant.billing_usage_schema.resolution_tier,
+      enum: resolutions,
+    },
+  }
+  return {
+    ...model,
+    billing_usage_schema: schema,
+    billing_plugin_variants: model.billing_plugin_variants
+      ?.filter((v) => v === variant || v.billing_expr)
+      .map((v) => (v === variant ? { ...v, billing_usage_schema: schema } : v)),
+  }
+}
+
+export function videoPriceRows(model: PricingModel) {
+  const resolutions = videoResolutions(model.model_name)
+  if (!resolutions.length || model.billing_plugin_variants?.length !== 1) {
+    return []
+  }
+  const variant = model.billing_plugin_variants[0]
+  const tiers = getTaskPricingDisplayTiers(
+    variant.billing_expr,
+    variant.billing_usage_schema
+  )
+  const rows = []
+  for (const resolution of resolutions) {
+    const tier =
+      tiers.find((item) =>
+        item.conditions.some(
+          (c) => c.field === 'resolution_tier' && c.value === resolution
+        )
+      ) ?? tiers.find((item) => item.label === resolution)
+    const price =
+      tier?.unitPrices[resolutions === yingzuo ? 'seconds' : 'output_seconds']
+    if (
+      price === undefined ||
+      tier?.constant ||
+      Object.keys(tier?.unitPrices ?? {}).length !== 1
+    ) {
+      return []
+    }
+    rows.push({ resolution: resolution.toUpperCase(), price })
+  }
+  return rows
+}

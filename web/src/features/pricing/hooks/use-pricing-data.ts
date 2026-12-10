@@ -1,3 +1,11 @@
+import { useQuery } from '@tanstack/react-query'
+import { useMemo } from 'react'
+
+import { useStatus } from '@/hooks/use-status'
+import { requireServerSuccess } from '@/lib/server-error-message'
+
+import { getPricing } from '../api'
+import { catalogApi } from '../lib/model-api-samples'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -16,13 +24,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { useQuery } from '@tanstack/react-query'
-import { useMemo } from 'react'
-
-import { useStatus } from '@/hooks/use-status'
-import { requireServerSuccess } from '@/lib/server-error-message'
-
-import { getPricing } from '../api'
+import { videoPricing } from '../lib/video-resolution'
 
 export function usePricingData(enabled = true) {
   const { status } = useStatus()
@@ -54,7 +56,8 @@ export function usePricingData(enabled = true) {
         ? vendorMap.get(model.vendor_id)
         : undefined
       return {
-        ...model,
+        ...videoPricing(model),
+        ...catalogApi(model.model_name),
         key: model.model_name,
         vendor_name: vendor?.name,
         vendor_icon: vendor?.icon,

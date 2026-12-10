@@ -1,21 +1,3 @@
-/*
-Copyright (C) 2023-2026 QuantumNous
-
-This program is free software: you can redistribute it and/or modify
-it under the terms of the GNU Affero General Public License as
-published by the Free Software Foundation, either version 3 of the
-License, or (at your option) any later version.
-
-This program is distributed in the hope that it will be useful,
-but WITHOUT ANY WARRANTY; without even the implied warranty of
-MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
-GNU Affero General Public License for more details.
-
-You should have received a copy of the GNU Affero General Public License
-along with this program. If not, see <https://www.gnu.org/licenses/>.
-
-For commercial licensing, please contact support@quantumnous.com
-*/
 import {
   ChevronRight,
   Gauge,
@@ -46,7 +28,27 @@ import {
   formatRateLimit,
   type SupportedParameter,
 } from '../lib/mock-stats'
+import { modelApi, sample } from '../lib/model-api-samples'
 import { replaceModelInPath } from '../lib/model-helpers'
+/*
+Copyright (C) 2023-2026 QuantumNous
+
+This program is free software: you can redistribute it and/or modify
+it under the terms of the GNU Affero General Public License as
+published by the Free Software Foundation, either version 3 of the
+License, or (at your option) any later version.
+
+This program is distributed in the hope that it will be useful,
+but WITHOUT ANY WARRANTY; without even the implied warranty of
+MERCHANTABILITY or FITNESS FOR A PARTICULAR PURPOSE. See the
+GNU Affero General Public License for more details.
+
+You should have received a copy of the GNU Affero General Public License
+along with this program. If not, see <https://www.gnu.org/licenses/>.
+
+For commercial licensing, please contact support@quantumnous.com
+*/
+import { videoResolutions } from '../lib/video-resolution'
 import type { PricingModel } from '../types'
 
 // ---------------------------------------------------------------------------
@@ -109,7 +111,7 @@ function buildChatSample(lang: Lang, ctx: SampleContext): string {
       `curl ${url} \\`,
       `  -H "Authorization: Bearer $${ctx.apiKeyEnv}" \\`,
       `  -H "Content-Type: application/json" \\`,
-      `  -d '${bodyJson.replace(/\n/g, '\n     ')}'`,
+      `  -d '${bodyJson.replaceAll('\n', '\n     ')}'`,
     ].join('\n')
   }
 
@@ -177,7 +179,7 @@ function buildAnthropicSample(lang: Lang, ctx: SampleContext): string {
       `  -H "x-api-key: $${ctx.apiKeyEnv}" \\`,
       `  -H "anthropic-version: 2023-06-01" \\`,
       `  -H "Content-Type: application/json" \\`,
-      `  -d '${body.replace(/\n/g, '\n     ')}'`,
+      `  -d '${body.replaceAll('\n', '\n     ')}'`,
     ].join('\n')
   }
   if (lang === 'python') {
@@ -249,7 +251,7 @@ function buildGeminiSample(lang: Lang, ctx: SampleContext): string {
     return [
       `curl '${url}' \\`,
       `  -H 'Content-Type: application/json' \\`,
-      `  -d '${body.replace(/\n/g, '\n     ')}'`,
+      `  -d '${body.replaceAll('\n', '\n     ')}'`,
     ].join('\n')
   }
   if (lang === 'python') {
@@ -299,7 +301,7 @@ function buildEmbeddingSample(lang: Lang, ctx: SampleContext): string {
       `curl ${url} \\`,
       `  -H "Authorization: Bearer $${ctx.apiKeyEnv}" \\`,
       `  -H "Content-Type: application/json" \\`,
-      `  -d '${body.replace(/\n/g, '\n     ')}'`,
+      `  -d '${body.replaceAll('\n', '\n     ')}'`,
     ].join('\n')
   }
   if (lang === 'python') {
@@ -365,7 +367,7 @@ function buildImageSample(lang: Lang, ctx: SampleContext): string {
       `curl ${url} \\`,
       `  -H "Authorization: Bearer $${ctx.apiKeyEnv}" \\`,
       `  -H "Content-Type: application/json" \\`,
-      `  -d '${body.replace(/\n/g, '\n     ')}'`,
+      `  -d '${body.replaceAll('\n', '\n     ')}'`,
     ].join('\n')
   }
   if (lang === 'python') {
@@ -430,8 +432,9 @@ function buildSample(
 ): string {
   if (endpointType === 'anthropic') return buildAnthropicSample(lang, ctx)
   if (endpointType === 'gemini') return buildGeminiSample(lang, ctx)
-  if (endpointType === 'embeddings' || endpointType === 'jina-rerank')
+  if (endpointType === 'embeddings' || endpointType === 'jina-rerank') {
     return buildEmbeddingSample(lang, ctx)
+  }
   if (endpointType === 'image-generation') return buildImageSample(lang, ctx)
   return buildChatSample(lang, ctx)
 }
@@ -460,7 +463,16 @@ function CodeSamplesSection(props: {
     return 'https://api.example.com'
   }, [status])
 
+  const resolutions = videoResolutions(props.model.model_name)
+  const [resolution, setResolution] = useState(
+    props.model.model_name === 'wan3.0-video' ? '480P' : '768P'
+  )
+  const api = useMemo(
+    () => modelApi(props.model.model_name, resolution),
+    [props.model.model_name, resolution]
+  )
   const endpoints = useMemo(() => {
+    if (api) return [{ type: api.path, path: api.path, method: 'POST' }]
     const types = props.model.supported_endpoint_types || []
     return types
       .map((type) => {
@@ -472,11 +484,12 @@ function CodeSamplesSection(props: {
         return { type, path, method: info.method || 'POST' }
       })
       .filter((e) => Boolean(e.path))
-  }, [props.model, props.endpointMap])
+  }, [api, props.model, props.endpointMap])
 
   const [endpointType, setEndpointType] = useState<string>(
     endpoints[0]?.type ?? ''
   )
+  const [step, setStep] = useState<'submit' | 'query'>('submit')
   const [lang, setLang] = useState<Lang>('curl')
 
   const activeEndpoint = useMemo(() => {
@@ -487,19 +500,36 @@ function CodeSamplesSection(props: {
     return null
   }
 
-  const code = buildSample(lang, activeEndpoint.type, {
-    baseUrl,
-    apiKeyEnv: 'NEW_API_KEY',
-    modelName: props.model.model_name || '',
-    endpointType: activeEndpoint.type,
-    endpointPath: activeEndpoint.path,
-  })
+  const code = api
+    ? sample(api, lang, baseUrl, step)
+    : buildSample(lang, activeEndpoint.type, {
+        baseUrl,
+        apiKeyEnv: 'NEW_API_KEY',
+        modelName: props.model.model_name || '',
+        endpointType: activeEndpoint.type,
+        endpointPath: activeEndpoint.path,
+      })
 
   return (
     <section>
       <SectionTitle icon={ScrollText}>{t('Code samples')}</SectionTitle>
 
       <div className='flex flex-wrap items-center gap-2'>
+        {api?.poll && (
+          <Tabs
+            value={step}
+            onValueChange={(v) => setStep(v === 'query' ? 'query' : 'submit')}
+          >
+            <TabsList className='bg-muted/40 h-8 p-0.5'>
+              <TabsTrigger className='h-7 px-2.5 text-xs' value='submit'>
+                {t('Submit task')}
+              </TabsTrigger>
+              <TabsTrigger className='h-7 px-2.5 text-xs' value='query'>
+                {t('Check result')}
+              </TabsTrigger>
+            </TabsList>
+          </Tabs>
+        )}
         {endpoints.length > 1 && (
           <Tabs value={endpointType} onValueChange={setEndpointType}>
             <TabsList className='bg-muted/40 h-8 p-0.5'>
@@ -531,6 +561,21 @@ function CodeSamplesSection(props: {
         </Tabs>
       </div>
 
+      {step === 'submit' && resolutions.length > 0 && (
+        <Tabs className='mt-3' value={resolution} onValueChange={setResolution}>
+          <TabsList className='bg-muted/40 h-8 p-0.5'>
+            {resolutions.map((r) => (
+              <TabsTrigger
+                className='h-7 px-2.5 text-xs'
+                key={r}
+                value={r.toUpperCase()}
+              >
+                {r.toUpperCase()}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+        </Tabs>
+      )}
       <div className='mt-3'>
         <CodeBlock code={code} language={LANG_HIGHLIGHT[lang]}>
           <CodeBlockCopyButton />
@@ -538,11 +583,34 @@ function CodeSamplesSection(props: {
       </div>
 
       <p className='text-muted-foreground mt-2 text-xs'>
-        {t('Replace')}{' '}
-        <code className='bg-muted rounded px-1 py-0.5 font-mono text-[11px]'>
-          {'<YOUR_API_KEY>'}
-        </code>{' '}
-        {t('with the API key from your token settings.')}
+        {!api && lang === 'python' ? (
+          <>
+            {t('Replace')} <code>{'<YOUR_API_KEY>'}</code>{' '}
+            {t('with the API key from your token settings.')}
+          </>
+        ) : (
+          t('Set NEW_API_KEY to the API key from your token settings.')
+        )}
+        {api?.poll && (
+          <span className='mt-1 block'>
+            {step === 'submit'
+              ? t('Submit once, then use task_id to check the result.')
+              : t(
+                  'Replace TASK_ID with task_id. Open url when status is completed.'
+                )}
+          </span>
+        )}
+        {api && lang === 'python' && (
+          <span className='block font-mono'>pip install requests</span>
+        )}
+        {api && (lang === 'javascript' || lang === 'typescript') && (
+          <span className='block font-mono'>Node.js 24+</span>
+        )}
+        {api?.input.includes('audio') && (
+          <span className='block font-mono'>
+            ./audio.wav (multipart/form-data)
+          </span>
+        )}
       </p>
     </section>
   )
@@ -555,7 +623,9 @@ function CodeSamplesSection(props: {
 function SupportedParametersSection(props: { model: PricingModel }) {
   const { t } = useTranslation()
   const params = useMemo(
-    () => buildSupportedParameters(props.model),
+    () =>
+      modelApi(props.model.model_name)?.params ??
+      buildSupportedParameters(props.model),
     [props.model]
   )
 
@@ -564,6 +634,13 @@ function SupportedParametersSection(props: { model: PricingModel }) {
   return (
     <section>
       <SectionTitle icon={Sigma}>{t('Supported parameters')}</SectionTitle>
+      {params.some((p) => p.note === 'Upstream only') && (
+        <p className='text-muted-foreground mb-3 text-xs'>
+          {t(
+            'Parameters marked upstream only are not forwarded by this endpoint.'
+          )}
+        </p>
+      )}
       <StaticDataTable
         className={tableStyles.sectionContainer}
         headerRowClassName={tableStyles.mutedHeaderRow}
@@ -577,8 +654,10 @@ function SupportedParametersSection(props: { model: PricingModel }) {
             className: 'h-9 w-44',
             cellClassName: tableStyles.topCell,
             cell: (p) => (
-              <div className='flex items-center gap-1.5'>
-                <code className='font-mono text-sm font-medium'>{p.name}</code>
+              <div className='flex flex-wrap items-center gap-1.5 whitespace-normal'>
+                <code className='font-mono text-sm font-medium break-all'>
+                  {p.name}
+                </code>
                 {p.required && (
                   <Badge
                     variant='outline'
@@ -598,7 +677,7 @@ function SupportedParametersSection(props: { model: PricingModel }) {
             cell: (p) => (
               <Badge
                 variant='secondary'
-                className='h-7 rounded-full px-2.5 font-mono text-sm font-normal'
+                className='h-auto rounded-lg px-2 font-mono text-xs font-normal whitespace-normal'
               >
                 {p.type}
               </Badge>
@@ -609,14 +688,27 @@ function SupportedParametersSection(props: { model: PricingModel }) {
             header: t('Default / range'),
             className: 'h-9 w-32',
             cellClassName: tableStyles.topCell,
-            cell: (p) => <ParamRangeCell param={p} />,
+            cell: (p) => (
+              <div className='max-w-40 wrap-anywhere whitespace-normal'>
+                <ParamRangeCell param={p} />
+              </div>
+            ),
           },
           {
             id: 'description',
             header: t('Description'),
             className: 'h-9',
             cellClassName: tableStyles.topMutedCell,
-            cell: (p) => t(p.descriptionKey),
+            cell: (p) => (
+              <div className='min-w-40 text-sm leading-6 wrap-anywhere whitespace-normal'>
+                {p.note && (
+                  <Badge variant='outline' className='mr-1.5 align-middle'>
+                    {t(p.note)}
+                  </Badge>
+                )}
+                {t(p.descriptionKey)}
+              </div>
+            ),
           },
         ]}
       />
@@ -724,7 +816,7 @@ function RateLimitsSection(props: { model: PricingModel }) {
 // Authentication preview
 // ---------------------------------------------------------------------------
 
-function AuthSection() {
+function AuthSection({ managed }: { managed: boolean }) {
   const { t } = useTranslation()
   return (
     <section>
@@ -737,11 +829,15 @@ function AuthSection() {
             <code className='bg-muted rounded px-1 py-0.5 font-mono text-[11px]'>
               Authorization: Bearer &lt;TOKEN&gt;
             </code>{' '}
-            {t('header. Anthropic-formatted endpoints accept the')}{' '}
-            <code className='bg-muted rounded px-1 py-0.5 font-mono text-[11px]'>
-              x-api-key
-            </code>{' '}
-            {t('header instead.')}
+            {!managed && (
+              <>
+                {t('header. Anthropic-formatted endpoints accept the')}{' '}
+                <code className='bg-muted rounded px-1 py-0.5 font-mono text-[11px]'>
+                  x-api-key
+                </code>{' '}
+                {t('header instead.')}
+              </>
+            )}
           </p>
           <p className='text-muted-foreground'>
             {t(
@@ -764,10 +860,16 @@ export function ModelDetailsApi(props: {
 }) {
   return (
     <div className='space-y-6'>
-      <CodeSamplesSection model={props.model} endpointMap={props.endpointMap} />
-      <AuthSection />
+      <CodeSamplesSection
+        key={props.model.model_name}
+        model={props.model}
+        endpointMap={props.endpointMap}
+      />
+      <AuthSection managed={!!modelApi(props.model.model_name)} />
       <SupportedParametersSection model={props.model} />
-      <RateLimitsSection model={props.model} />
+      {!modelApi(props.model.model_name) && (
+        <RateLimitsSection model={props.model} />
+      )}
     </div>
   )
 }

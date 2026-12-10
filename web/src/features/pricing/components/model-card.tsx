@@ -1,3 +1,29 @@
+import { ChevronRight } from 'lucide-react'
+import { memo, useMemo, type ReactNode } from 'react'
+import { useTranslation } from 'react-i18next'
+
+import { CopyButton } from '@/components/copy-button'
+import { Button } from '@/components/ui/button'
+import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
+import { getLobeIcon } from '@/lib/lobe-icon'
+import { cn } from '@/lib/utils'
+import { useSystemConfigStore } from '@/stores/system-config-store'
+
+import { DEFAULT_TOKEN_UNIT } from '../constants'
+import { useBillingTime } from '../hooks/use-billing-time'
+import {
+  formatTaskUsageUnitPrice,
+  getCardExamplePrice,
+  getDynamicDisplayGroupRatio,
+  getDynamicPriceUnitLabelKey,
+  getDynamicPricingSummary,
+  isUnconfiguredTaskUsageModel,
+} from '../lib/dynamic-price'
+import { parseTags } from '../lib/filters'
+import { isTokenBasedModel } from '../lib/model-helpers'
+import { withBasePricing } from '../lib/plugin-pricing'
+import { formatPrice, formatRequestPrice } from '../lib/price'
+import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
 /*
 Copyright (C) 2023-2026 QuantumNous
 
@@ -16,31 +42,7 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 
 For commercial licensing, please contact support@quantumnous.com
 */
-import { ChevronRight } from 'lucide-react'
-import { memo, useMemo, type ReactNode } from 'react'
-import { useTranslation } from 'react-i18next'
-
-import { CopyButton } from '@/components/copy-button'
-import { Button } from '@/components/ui/button'
-import { Card, CardContent, CardFooter, CardHeader } from '@/components/ui/card'
-import { getLobeIcon } from '@/lib/lobe-icon'
-import { cn } from '@/lib/utils'
-import { useSystemConfigStore } from '@/stores/system-config-store'
-
-import { DEFAULT_TOKEN_UNIT } from '../constants'
-import { useBillingTime } from '../hooks/use-billing-time'
-import {
-  getCardExamplePrice,
-  getDynamicDisplayGroupRatio,
-  getDynamicPriceUnitLabelKey,
-  getDynamicPricingSummary,
-  isUnconfiguredTaskUsageModel,
-} from '../lib/dynamic-price'
-import { parseTags } from '../lib/filters'
-import { isTokenBasedModel } from '../lib/model-helpers'
-import { withBasePricing } from '../lib/plugin-pricing'
-import { formatPrice, formatRequestPrice } from '../lib/price'
-import { taskPriceLabel, taskUsageUnitLabel } from '../lib/task-price-display'
+import { videoPriceRows } from '../lib/video-resolution'
 import type { PricingModel, PriceType, TokenUnit } from '../types'
 import { ModelBillingModeBadge } from './model-billing-mode-badge'
 import { ModelPerfBadge, type ModelPerfBadgeData } from './model-perf-badge'
@@ -110,7 +112,27 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     [model, dynamicPriceOptions, currency]
   )
   let priceSummary: ReactNode
-  if (dynamicSummary) {
+  const videoRows = useMemo(() => videoPriceRows(props.model), [props.model])
+  if (videoRows.length) {
+    priceSummary = (
+      <dl className='divide-border/50 col-span-full divide-y'>
+        {videoRows.map((row) => (
+          <div
+            className='flex items-baseline justify-between gap-2 py-1 text-sm tabular-nums'
+            key={row.resolution}
+          >
+            <dt className='text-muted-foreground'>{row.resolution}</dt>
+            <dd className='font-mono font-semibold'>
+              {formatTaskUsageUnitPrice(row.price, dynamicPriceOptions)}
+              <span className='text-muted-foreground ml-1 text-xs font-normal'>
+                / {t('second')}
+              </span>
+            </dd>
+          </div>
+        ))}
+      </dl>
+    )
+  } else if (dynamicSummary) {
     const cacheReadEntries = dynamicSummary.secondaryEntries.filter(
       (entry) => entry.field === 'cacheReadPrice' && entry.unit === 'token'
     )
@@ -308,7 +330,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
       <CardContent className='flex flex-1 flex-col gap-3'>
         <div className='flex min-w-0 flex-col gap-1.5'>
           <p className='text-muted-foreground line-clamp-2 text-[13px] leading-5 break-words'>
-            {props.model.description || t('No description available.')}
+            {props.model.description ||
+              (videoRows.length &&
+                props.model.billing_plugin_variants?.[0]?.plugin_name) ||
+              t('No description available.')}
           </p>
           {tags.length > 0 && (
             <div

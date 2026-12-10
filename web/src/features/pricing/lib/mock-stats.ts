@@ -496,8 +496,17 @@ export function formatTokenVolume(n: number): string {
 // ---------------------------------------------------------------------------
 
 export type SupportedParameter = {
+  note?:
+    | 'Conditional'
+    | 'Upstream only'
+    | 'Model dependent'
+    | 'Deprecated'
+    | 'Fixed by the gateway'
   name: string
   type:
+    | 'file'
+    | 'string / array'
+    | 'string / object'
     | 'number'
     | 'integer'
     | 'boolean'

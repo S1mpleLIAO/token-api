@@ -57,6 +57,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@/components/ui/tooltip'
+import { copyToClipboard as copyText } from '@/lib/copy-to-clipboard'
 import { cn } from '@/lib/utils'
 
 type CodeBlockProps = HTMLAttributes<HTMLDivElement> & {
@@ -653,13 +654,10 @@ export const CodeBlockCopyButton = ({
   const { code } = useContext(CodeBlockContext)
 
   const copyToClipboard = async () => {
-    if (typeof window === 'undefined' || !navigator?.clipboard?.writeText) {
-      onError?.(new Error('Clipboard API not available'))
-      return
-    }
-
     try {
-      await navigator.clipboard.writeText(code)
+      if (!(await copyText(code))) {
+        throw new Error('Clipboard API not available')
+      }
       setIsCopied(true)
       onCopy?.()
       setTimeout(() => setIsCopied(false), timeout)

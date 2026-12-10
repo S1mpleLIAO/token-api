@@ -43,6 +43,18 @@ func GetPricing(c *gin.Context) {
 	userGroup := common.GetContextKeyString(c, constant.ContextKeyUserGroup)
 	usableGroup := service.GetUserUsableGroups(userGroup)
 	pricing := filterPricingByUsableGroups(model.GetPricing(), usableGroup)
+	for i := range pricing {
+		variants := append([]model.PricingPluginVariant(nil), pricing[i].BillingPluginVariants...)
+		for j := range variants {
+			switch variants[j].PluginKey {
+			case "modelverse":
+				variants[j].PluginKey, variants[j].PluginName = "media", "Media"
+			case "yingzuo":
+				variants[j].PluginKey, variants[j].PluginName = "video", "Video"
+			}
+		}
+		pricing[i].BillingPluginVariants = variants
+	}
 	groupRatio := ratio_setting.GetGroupRatioCopy()
 	for group := range groupRatio {
 		if _, ok := usableGroup[group]; !ok {

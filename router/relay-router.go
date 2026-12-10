@@ -143,9 +143,11 @@ func SetRelayRouter(router *gin.Engine) {
 		httpRouter.POST("/audio/translations", func(c *gin.Context) {
 			controller.Relay(c, types.RelayFormatOpenAIAudio)
 		})
-		httpRouter.POST("/audio/speech", func(c *gin.Context) {
-			controller.Relay(c, types.RelayFormatOpenAIAudio)
-		})
+		relayV1Router.POST("/audio/speech", middleware.PinMediaRoute(func(c *gin.Context) { c.Next() }),
+			middleware.MediaOr(middleware.PrepareTaskPluginRoute(), func(c *gin.Context) { c.Next() }),
+			middleware.Distribute(), middleware.MediaOr(controller.RelayTask, func(c *gin.Context) {
+				controller.Relay(c, types.RelayFormatOpenAIAudio)
+			}))
 
 		// rerank related routes
 		httpRouter.POST("/rerank", func(c *gin.Context) {

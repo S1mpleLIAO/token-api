@@ -23,6 +23,19 @@ function test(name, fn) {
   }
 }
 
+test("flat video requests select the same price and upstream fields", () => {
+  for (const [model,resolution] of [["wan3.0-video","720P"],["MiniMax-H3","2K"]]) {
+    const value = {model,prompt:"lake",duration:6,resolution,ratio:"16:9"};
+    const ctx = native.create_video({body:{kind:"json",value}});
+    const {body} = buildSubmitRequest(ctx);
+    assert.equal(body.input.prompt || body.input.content[0].text, "lake");
+    assert.equal(body.parameters.duration,6);
+    assert.equal(body.parameters.resolution,resolution);
+    assert.equal(extractUsage(ctx).output_seconds,6);
+    assert.throws(()=>native.create_video({body:{kind:"json",value:{...value,parameters:{duration:8}}}}));
+  }
+});
+
 // ── meta ──────────────────────────────────────────────────
 test("meta.key is modelverse", () => assert.equal(meta.key, "modelverse"));
 test("meta has all three model groups", () => {

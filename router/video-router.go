@@ -14,9 +14,9 @@ func SetVideoRouter(router *gin.Engine) {
 	videoSharedRouter.Use(middleware.SystemPerformanceCheck())
 	videoSharedRouter.POST(
 		"/video/generations",
-		middleware.PinTaskPluginEndpoint(),
-		middleware.TaskPluginEndpointOnly(middleware.ModelRequestRateLimit()),
-		middleware.PrepareTaskPluginEndpoint(),
+		middleware.PinMediaRoute(middleware.PinTaskPluginEndpoint()),
+		middleware.MediaOr(middleware.ModelRequestRateLimit(), middleware.TaskPluginEndpointOnly(middleware.ModelRequestRateLimit())),
+		middleware.MediaOr(middleware.PrepareTaskPluginRoute(), middleware.PrepareTaskPluginEndpoint()),
 		middleware.Distribute(),
 		func(c *gin.Context) {
 			controller.RelayTaskPluginEndpoint(c, controller.RelayTask)

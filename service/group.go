@@ -38,6 +38,15 @@ func GetUserUsableGroups(userGroup string) map[string]string {
 			groupsCopy[userGroup] = "User group"
 		}
 	}
+	// Show neutral names for the original public tiers without changing ACL keys.
+	for key, name := range groupsCopy {
+		if key == "U-serve" && name == "优刻得 ModelVerse" {
+			groupsCopy[key] = "多模态服务"
+		}
+		if (key == "yz" || strings.HasPrefix(key, "yz-")) && strings.HasPrefix(name, "影作") {
+			groupsCopy[key] = "视频服务" + strings.TrimPrefix(name, "影作")
+		}
+	}
 	return groupsCopy
 }
 

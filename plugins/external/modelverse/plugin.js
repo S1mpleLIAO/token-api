@@ -14,7 +14,7 @@ export const meta = {
   apiVersion: 1,
   key: "modelverse",
   name: "优刻得 ModelVerse 异步任务",
-  version: "1.0.7",
+  version: "1.0.8",
   author: { name: "S1mpleLIAO" },
   description: {
     en: "UCloud ModelVerse async tasks: Wan 3.0 video, MiniMax H3 video, IndexTTS 2.5 TTS",
@@ -53,7 +53,21 @@ export const native = {
     if (ctx.body.kind !== "json" || !body || !body.model) {
       throw new Error("JSON body with model required");
     }
-    return { kind: "submit", model: body.model, requestBody: body };
+    if (modelType(body.model) === "tts") throw new Error("Expected video model");
+    const input = {...body.input};
+    const parameters = {...body.parameters};
+    if (body.prompt !== undefined) {
+      if (input.content !== undefined || input.prompt !== undefined || input.text !== undefined) {
+        throw new Error("Provide only one prompt");
+      }
+      input.prompt = body.prompt;
+    }
+    for (const key of ["resolution", "duration", "ratio"]) {
+      if (body[key] === undefined) continue;
+      if (parameters[key] !== undefined) throw new Error("Duplicate video parameter: " + key);
+      parameters[key] = body[key];
+    }
+    return { kind: "submit", model: body.model, requestBody: {...body, input, parameters} };
   },
   create_tts(ctx) {
     const body = ctx.body.value;

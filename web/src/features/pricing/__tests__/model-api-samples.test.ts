@@ -30,13 +30,16 @@ const groups = {
   '/v1/chat/completions': ['deepseek-flash', 'qwen3.8-flash'],
   '/v1/images/generations': ['qwen-image-3.0', 'minimax-h3-image'],
   '/v1/audio/transcriptions': ['qwen-audio-3.1-asr-flash'],
-  '/modelverse/v1/audio/speech': ['IndexTTS-2.5'],
-  '/modelverse/v1/video/generations': ['MiniMax-H3', 'wan3.0-video'],
-  '/yingzuo/v1/video/generations': ['fast', 'cinema'].flatMap((tier) =>
-    ['480p', '768p', '1080p', '4k'].map(
-      (res) => `video-minimaxH3-${tier}-${res}`
-    )
-  ),
+  '/v1/audio/speech': ['IndexTTS-2.5'],
+  '/v1/video/generations': [
+    'MiniMax-H3',
+    'wan3.0-video',
+    ...['fast', 'cinema'].flatMap((tier) =>
+      ['480p', '768p', '1080p', '4k'].map(
+        (res) => `video-minimaxH3-${tier}-${res}`
+      )
+    ),
+  ],
 }
 for (const [path, models] of Object.entries(groups)) {
   for (const name of models) {
@@ -59,11 +62,8 @@ for (const [path, models] of Object.entries(groups)) {
         if (path.includes('video') || path.includes('speech')) {
           expect(code).not.toMatch(/jq|sleep|setTimeout|task_id|output\./)
           const query = sample(api, lang, 'http://localhost:30001', 'query')
-          expect(query).toContain(
-            path.includes('yingzuo')
-              ? '/yingzuo/v1/video/generations/TASK_ID'
-              : '/modelverse/v1/tasks/TASK_ID'
-          )
+          expect(query).toContain('/v1/tasks/TASK_ID')
+          if (path.includes('video')) expect(api.body).toHaveProperty('prompt')
           expect(query).toContain('NEW_API_KEY')
           expect(query).not.toMatch(/POST|jq|sleep|setTimeout/)
         }
@@ -85,9 +85,7 @@ test('documents provider-specific fields and limits without changing sample bodi
   expect(fields('deepseek-flash').get('max_tokens')?.range).toBe('1–393216')
   expect(fields('deepseek-flash').has('cache_control')).toBe(false)
   expect(fields('MiniMax-H3').has('input.content[].role')).toBe(true)
-  expect(
-    fields('wan3.0-video').get('parameters.resolution')?.defaultValue
-  ).toBe('480P')
+  expect(fields('wan3.0-video').get('resolution')?.defaultValue).toBe('480P')
   expect(fields('video-minimaxH3-fast-480p').has('first_image')).toBe(false)
   expect(fields('video-minimaxH3-cinema-4k').has('first_image')).toBe(true)
   expect(fields('IndexTTS-2.5').has('parameters.emotion_vector')).toBe(true)
@@ -103,7 +101,7 @@ test('documents provider-specific fields and limits without changing sample bodi
 for (const name of ['minimax-h3-fast', 'minimax-h3-cinema']) {
   test(`${name} accepts a resolution on the existing route`, () => {
     const api = modelApi(name)
-    expect(api?.path).toBe('/yingzuo/v1/video/generations')
+    expect(api?.path).toBe('/v1/video/generations')
     expect(api?.body.resolution).toBe('768P')
     expect(api?.params.find((p) => p.name === 'resolution')?.range).toContain(
       '4K'

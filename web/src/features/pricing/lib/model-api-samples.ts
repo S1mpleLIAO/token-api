@@ -32,8 +32,8 @@ type Api = {
 
 export function modelApi(model: string, resolution?: string): Api | undefined {
   const prompt = 'A paper boat floating on a quiet lake at sunrise.'
-  const poll = '/modelverse/v1/tasks/'
-  const path = '/modelverse/v1/video/generations'
+  const poll = '/v1/tasks/'
+  const path = '/v1/video/generations'
   const base = { model, params: modelParameters(model) }
   if (model === 'deepseek-flash' || model === 'qwen3.8-flash') {
     return {
@@ -70,11 +70,10 @@ export function modelApi(model: string, resolution?: string): Api | undefined {
     unified ||
     /^video-minimaxH3-(fast|cinema)-(480p|768p|1080p|4k)$/.test(model)
   ) {
-    const route = '/yingzuo/v1/video/generations'
     return {
       ...base,
-      path: route,
-      poll: `${route}/`,
+      path,
+      poll,
       input: ['text', 'image', 'audio'],
       output: 'video',
       body: {
@@ -94,12 +93,10 @@ export function modelApi(model: string, resolution?: string): Api | undefined {
       output: 'video',
       body: {
         model,
-        input: { content: [{ type: 'text', text: prompt }] },
-        parameters: {
-          duration: 4,
-          resolution: resolution ?? '768P',
-          ratio: '16:9',
-        },
+        prompt,
+        duration: 4,
+        resolution: resolution ?? '768P',
+        ratio: '16:9',
       },
     }
   }
@@ -112,15 +109,16 @@ export function modelApi(model: string, resolution?: string): Api | undefined {
       output: 'video',
       body: {
         model,
-        input: { prompt },
-        parameters: { duration: 3, resolution: resolution ?? '480P' },
+        prompt,
+        duration: 3,
+        resolution: resolution ?? '480P',
       },
     }
   }
   if (model === 'IndexTTS-2.5') {
     return {
       ...base,
-      path: '/modelverse/v1/audio/speech',
+      path: '/v1/audio/speech',
       poll,
       input: ['text'],
       output: 'audio',

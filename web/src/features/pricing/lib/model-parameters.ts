@@ -589,15 +589,18 @@ const tts = [
 ]
 
 const h3 = [
+  field('prompt', 'string', 'Provide a prompt or at least one media input.', {
+    note: 'Conditional',
+  }),
   field(
     'input.content',
     'array',
     'Include exactly one text item. Do not mix frame images with reference media.',
-    { range: '≤ 64 MB', required: true }
+    { range: '≤ 64 MB', note: 'Conditional' }
   ),
   field('input.content[].type', 'string', 'Identify each content item.', {
     range: 'text / image_url / video_url / audio_url',
-    required: true,
+    note: 'Conditional',
   }),
   field('input.content[].text', 'string', 'Required for the text item.', {
     range: 'text',
@@ -632,19 +635,19 @@ const h3 = [
     { range: 'HTTP / HTTPS', note: 'Conditional' }
   ),
   field(
-    'parameters.duration',
+    'duration',
     'integer',
     'Output seconds. The gateway supplies the default.',
     { range: '4–15', defaultValue: 5 }
   ),
   field(
-    'parameters.resolution',
+    'resolution',
     'string',
     'Resolution supplied by the gateway if omitted.',
     { range: '768P / 2K', defaultValue: '768P' }
   ),
   field(
-    'parameters.ratio',
+    'ratio',
     'string',
     'Text defaults to 16:9 and cannot use adaptive. Media defaults to adaptive.',
     { range: 'adaptive / 21:9 / 16:9 / 4:3 / 1:1 / 3:4 / 9:16' }
@@ -656,7 +659,7 @@ const h3 = [
 
 const wan = [
   field(
-    'input.prompt',
+    'prompt',
     'string',
     'Describe the scene in Chinese or English. Longer prompts are truncated.',
     { range: '1–20000', required: true }
@@ -683,26 +686,21 @@ const wan = [
     { range: 'URL / Base64', note: 'Conditional' }
   ),
   field(
-    'parameters.duration',
+    'duration',
     'integer',
     'Input and output video combined must not exceed 30 seconds.',
     { range: '2–30', defaultValue: 5 }
   ),
   field(
-    'parameters.resolution',
+    'resolution',
     'string',
     'The gateway defaults to 480P. The upstream default is 1080P.',
     { range: '480P / 720P / 1080P', defaultValue: '480P' }
   ),
-  field(
-    'parameters.ratio',
-    'string',
-    'Choose an aspect ratio or let the model decide.',
-    {
-      range: 'adaptive / 16:9 / 9:16 / 1:1 / 4:3 / 3:4',
-      defaultValue: 'adaptive',
-    }
-  ),
+  field('ratio', 'string', 'Choose an aspect ratio or let the model decide.', {
+    range: 'adaptive / 16:9 / 9:16 / 1:1 / 4:3 / 3:4',
+    defaultValue: 'adaptive',
+  }),
   field('parameters.audio', 'boolean', 'Generate an audio track.', {
     defaultValue: false,
   }),

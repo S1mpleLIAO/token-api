@@ -46,6 +46,10 @@ func GetTask(c *gin.Context) {
 		videoProxyError(c, http.StatusNotFound, "invalid_request_error", "Task not found")
 		return
 	}
+	if task.Platform == "yingzuo" || task.Platform == "modelverse" {
+		writeMediaTask(c, task)
+		return
+	}
 	createdAt := task.CreatedAt
 	if createdAt == 0 {
 		createdAt = task.SubmitTime
@@ -519,4 +523,35 @@ func taskFailReasonIsLegacyResultURL(value string) bool {
 	return len(value) >= len("https://") && strings.EqualFold(value[:len("https://")], "https://") ||
 		len(value) >= len("http://") && strings.EqualFold(value[:len("http://")], "http://") ||
 		len(value) >= len("data:") && strings.EqualFold(value[:len("data:")], "data:")
+}
+
+func writeMediaTask(c *gin.Context, task *model.Task) {
+	c.Header("Cache-Control", "private, no-store")
+	out := gin.H{"task_id": task.TaskID, "status": "queued", "progress": task.Progress}
+	switch task.Status {
+	case model.TaskStatusInProgress:
+		out["status"] = "in_progress"
+	case model.TaskStatusFailure:
+		out["status"] = "failed"
+		out["error"] = gin.H{"message": "Generation failed"}
+	case model.TaskStatusSuccess:
+		artifacts, err := projectTaskArtifacts(task)
+		if err != nil || len(artifacts) != 1 {
+			videoProxyError(c, 502, "artifact_error", "Result unavailable")
+			return
+		}
+		key := artifacts[0].Key
+		url, err := service.BuildTaskArtifactContentURL(task.TaskID, key)
+		if err != nil {
+			videoProxyError(c, 500, "artifact_error", "Download unavailable")
+			return
+		}
+		out["status"] = "completed"
+		out["url"] = url
+		out["format"] = "mp4"
+		if key == "audio" {
+			out["format"] = "wav"
+		}
+	}
+	c.JSON(200, out)
 }

@@ -39,9 +39,9 @@ export function videoResolutions(name: string): string[] {
 export function videoPricing(model: PricingModel): PricingModel {
   const resolutions = videoResolutions(model.model_name)
   if (!resolutions.length) return model
-  const key = resolutions === yingzuo ? 'yingzuo' : 'modelverse'
+  const key = resolutions === yingzuo ? 'seconds' : 'output_seconds'
   const variant = model.billing_plugin_variants?.find(
-    (v) => v.plugin_key === key && v.billing_expr
+    (v) => v.billing_usage_schema?.[key] && v.billing_expr
   )
   if (!variant?.billing_usage_schema?.resolution_tier) return model
   const schema = {

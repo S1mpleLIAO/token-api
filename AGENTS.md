@@ -4,6 +4,10 @@ Keep replies to what the task needs; leave out unrequested asides and suggestion
 
 ## token-api 项目协作约定
 
+### 开发与部署位置
+
+在 11.7（`huairouCPU`）的 `/research/token-api/src` 开发、测试、编译和提交，在同一服务器部署。Mac 用于 SSH 操作、保存交付文档，以及按需从客户端验证 API；不在 Mac 或服务器其他目录维护本项目源码副本。
+
 ### 先暂存，等用户确认后再提交 main
 
 1. 开工前检查当前分支、工作区和暂存区，保留用户已有的改动。此流程适用于代码、插件、配置和文档，包括本文件。

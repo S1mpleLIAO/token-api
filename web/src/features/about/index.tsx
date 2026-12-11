@@ -17,99 +17,61 @@ along with this program. If not, see <https://www.gnu.org/licenses/>.
 For commercial licensing, please contact support@quantumnous.com
 */
 import { useQuery } from '@tanstack/react-query'
-import { Construction } from 'lucide-react'
+import { Link } from '@tanstack/react-router'
 import { useTranslation } from 'react-i18next'
 
 import { PublicLayout } from '@/components/layout'
 import { RichContent } from '@/components/rich-content'
+import { buttonVariants } from '@/components/ui/button'
 import { Skeleton } from '@/components/ui/skeleton'
+import { useSystemConfig } from '@/hooks/use-system-config'
 import { isHttpUrl, isLikelyHtml } from '@/lib/content-format'
 import { requireServerSuccess } from '@/lib/server-error-message'
 
 import { getAboutContent } from './api'
 
-function EmptyAboutState() {
+function PlatformAbout() {
   const { t } = useTranslation()
-  const currentYear = new Date().getFullYear()
-
+  const { systemName } = useSystemConfig()
   return (
-    <div className='flex min-h-[60vh] items-center justify-center p-8'>
-      <div className='max-w-2xl space-y-6 text-center'>
-        <div className='flex justify-center'>
-          <Construction className='text-muted-foreground h-24 w-24' />
-        </div>
-        <div className='space-y-2'>
-          <h2 className='text-2xl font-bold'>{t('No About Content Set')}</h2>
-          <p className='text-muted-foreground'>
-            {t(
-              'The administrator has not configured any about content yet. You can set it in the settings page, supporting HTML or URL.'
-            )}
-          </p>
-        </div>
-        <div className='space-y-4 text-sm'>
-          <p>
-            {t('New API Project Repository:')}{' '}
-            <a
-              href='https://github.com/QuantumNous/new-api'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('https://github.com/QuantumNous/new-api')}
-            </a>
-          </p>
-          <p className='text-muted-foreground'>
-            <a
-              href='https://github.com/QuantumNous/new-api'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('NewAPI')}
-            </a>{' '}
-            © {currentYear}{' '}
-            <a
-              href='https://github.com/QuantumNous'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('QuantumNous')}
-            </a>{' '}
-            {t('| Based on')}{' '}
-            <a
-              href='https://github.com/songquanpeng/one-api'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('One API')}
-            </a>{' '}
-            © 2023{' '}
-            <a
-              href='https://github.com/songquanpeng'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('JustSong')}
-            </a>
-          </p>
-          <p className='text-muted-foreground'>
-            {t('This project must be used in compliance with the')}{' '}
-            <a
-              href='https://github.com/QuantumNous/new-api/blob/main/LICENSE'
-              target='_blank'
-              rel='noopener noreferrer'
-              className='text-primary hover:underline'
-            >
-              {t('AGPL v3.0 License')}
-            </a>
-            .
-          </p>
-        </div>
+    <article className='mx-auto max-w-3xl py-12 md:py-20'>
+      <p className='text-primary mb-4 font-medium'>{t('About')}</p>
+      <h1 className='mb-6 text-3xl font-bold tracking-tight md:text-4xl'>
+        {systemName}
+      </h1>
+      <p className='text-muted-foreground mb-10 text-lg leading-8'>
+        {t(
+          'Our team uses this platform to access text, image, speech and video models through a single API.'
+        )}
+      </p>
+      <section className='space-y-3 border-t py-7'>
+        <h2 className='text-xl font-semibold'>{t('Model access')}</h2>
+        <p className='text-muted-foreground leading-7'>
+          {t(
+            'Browse the model catalog for prices, supported parameters and examples. Your API key determines which models you can call.'
+          )}
+        </p>
+      </section>
+      <section className='space-y-3 border-t py-7'>
+        <h2 className='text-xl font-semibold'>{t('Internal accounting')}</h2>
+        <p className='text-muted-foreground leading-7'>
+          {t(
+            'Usage is charged to your account balance. Check the console for request history and costs by model.'
+          )}
+        </p>
+      </section>
+      <div className='flex flex-wrap gap-3 pt-4'>
+        <Link className={buttonVariants()} to='/docs'>
+          {t('API guide')}
+        </Link>
+        <Link className={buttonVariants({ variant: 'outline' })} to='/pricing'>
+          {t('Model Square')}
+        </Link>
       </div>
-    </div>
+      <p className='text-muted-foreground mt-12 border-t pt-6 text-xs'>
+        New API © QuantumNous · One API © JustSong · AGPL v3.0
+      </p>
+    </article>
   )
 }
 
@@ -141,7 +103,7 @@ export function About() {
   if (!hasContent) {
     return (
       <PublicLayout>
-        <EmptyAboutState />
+        <PlatformAbout />
       </PublicLayout>
     )
   }

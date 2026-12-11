@@ -230,6 +230,20 @@ func getModelListGroups(c *gin.Context) (modelListGroups, error) {
 	}, nil
 }
 
+// The pricing cache already checks task expressions against each plugin's usage schema.
+func pluginPricedModels(prices []model.Pricing) map[string]bool {
+	priced := make(map[string]bool)
+	for _, price := range prices {
+		for _, variant := range price.BillingPluginVariants {
+			if strings.TrimSpace(variant.BillingExpr) != "" {
+				priced[price.ModelName] = true
+				break
+			}
+		}
+	}
+	return priced
+}
+
 func ListModels(c *gin.Context, modelType int) {
 	acceptUnsetRatioModel := operation_setting.SelfUseModeEnabled
 	if !acceptUnsetRatioModel {
@@ -264,6 +278,7 @@ func ListModels(c *gin.Context, modelType int) {
 		}
 	}
 	models := service.GetGroupsEnabledModels(ownerGroups)
+	var pluginPrices map[string]bool
 	for _, modelName := range models {
 		if modelLimitEnable {
 			matchingName := ratio_setting.RoutingMatchModelName(modelName)
@@ -272,7 +287,12 @@ func ListModels(c *gin.Context, modelType int) {
 			}
 		}
 		if !acceptUnsetRatioModel && !helper.HasModelBillingConfig(modelName) {
-			continue
+			if pluginPrices == nil {
+				pluginPrices = pluginPricedModels(model.GetPricing())
+			}
+			if !pluginPrices[modelName] {
+				continue
+			}
 		}
 		userModelNames = append(userModelNames, modelName)
 	}

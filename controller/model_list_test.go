@@ -710,3 +710,15 @@ func TestSetupLoginDoesNotTouchPasswordWhenPasswordFieldOmitted(t *testing.T) {
 	require.NoError(t, db.First(&stored, user.Id).Error)
 	assert.Equal(t, hashedPassword, stored.Password)
 }
+
+func TestPluginPricedModels(t *testing.T) {
+	prices := []model.Pricing{
+		{ModelName: "task", BillingPluginVariants: []model.PricingPluginVariant{
+			{PluginKey: "first"},
+			{PluginKey: "second", BillingExpr: `tier("seconds", u("seconds"))`},
+		}},
+		{ModelName: "empty", BillingPluginVariants: []model.PricingPluginVariant{{BillingExpr: "  "}}},
+		{ModelName: "unpriced"},
+	}
+	assert.Equal(t, map[string]bool{"task": true}, pluginPricedModels(prices))
+}

@@ -243,3 +243,28 @@ func TestGetAndValidOpenAIImageRequestNBounds(t *testing.T) {
 		require.Contains(t, err.Error(), boundErr)
 	})
 }
+
+func TestReferenceImagePricing(t *testing.T) {
+	for _, tc := range []struct {
+		body string
+		refs int
+	}{
+		{`{}`, 0}, {`{"image":"a"}`, 1}, {`{"images":["a","b","c"]}`, 3},
+		{`{"images":["a","b","c","d"]}`, -1}, {`{"image":"a","images":["b"]}`, -1},
+	} {
+		var req dto.ImageRequest
+		require.NoError(t, common.Unmarshal([]byte(tc.body), &req))
+		req.Model = "qwen-image-3.0"
+		input, err := ResolveImageBillingRequestInput(nil, &relaycommon.RelayInfo{Request: &req}, billingexpr.RequestInput{})
+		if tc.refs < 0 {
+			require.Error(t, err)
+			continue
+		}
+		require.NoError(t, err)
+		count := 2
+		input.ImageCount = &count
+		cost, _, err := billingexpr.RunExprWithRequest(`tier("image", (image_count * 190000 + param("reference_count") * 21000) / 7.3)`, billingexpr.TokenParams{}, input)
+		require.NoError(t, err)
+		assert.InDelta(t, 0.38+float64(tc.refs)*0.021, cost*7.3/1000000, 0.000001)
+	}
+}

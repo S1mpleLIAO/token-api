@@ -37,6 +37,45 @@ export function videoResolutions(name: string): string[] {
 // ModelVerse shares one enum across several models. Restrict the matrix before
 // expanding its fallback tier, or Wan would also advertise MiniMax's 2K tier.
 export function videoPricing(model: PricingModel): PricingModel {
+  // Map the per-image expression to the catalog's unit-price display.
+  if (
+    model.model_name === 'qwen-image-3.0' &&
+    model.billing_mode === 'tiered_expr'
+  ) {
+    const match = model.billing_expr?.match(
+      /^tier\("image", \(image_count \* ([0-9.]+) \+ param\("reference_count"\) \* ([0-9.]+)\) \/ ([0-9.]+)\)$/
+    )
+    if (match && Number(match[3]) > 0) {
+      const divisor = Number(match[3]) * 1_000_000
+      const unitLabel = { en: 'image', zh: '张' }
+      return {
+        ...model,
+        ordinary_pricing: false,
+        billing_plugin_variants: undefined,
+        billing_expr: `tier("image", u("reference_count") * ${Number(match[2]) / divisor} + u("image_count") * ${Number(match[1]) / divisor})`,
+        billing_usage_schema: {
+          reference_count: {
+            type: 'number',
+            unit: 'count',
+            unitLabel,
+            description: {
+              en: 'Reference image unit price',
+              zh: '参考图输入单价',
+            },
+          },
+          image_count: {
+            type: 'number',
+            unit: 'count',
+            unitLabel,
+            description: {
+              en: 'Generated image unit price',
+              zh: '生成图输出单价',
+            },
+          },
+        },
+      }
+    }
+  }
   const resolutions = videoResolutions(model.model_name)
   if (!resolutions.length) return model
   const key = resolutions === yingzuo ? 'seconds' : 'output_seconds'
@@ -83,11 +122,20 @@ export function videoPriceRows(model: PricingModel) {
     if (
       price === undefined ||
       tier?.constant ||
-      Object.keys(tier?.unitPrices ?? {}).length !== 1
+      (Object.keys(tier?.unitPrices ?? {}).length !== 1 &&
+        !(
+          model.model_name === 'MiniMax-H3' &&
+          tier?.unitPrices.input_seconds === price &&
+          tier?.unitPrices.extra_images !== undefined
+        ))
     ) {
       return []
     }
-    rows.push({ resolution: resolution.toUpperCase(), price })
+    rows.push({
+      resolution: resolution.toUpperCase(),
+      price,
+      extraImagePrice: tier?.unitPrices.extra_images,
+    })
   }
   return rows
 }

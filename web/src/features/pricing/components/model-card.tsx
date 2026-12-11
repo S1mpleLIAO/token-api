@@ -121,7 +121,10 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             className='flex items-baseline justify-between gap-2 py-1 text-sm tabular-nums'
             key={row.resolution}
           >
-            <dt className='text-muted-foreground'>{row.resolution}</dt>
+            <dt className='text-muted-foreground'>
+              {row.resolution}{' '}
+              {row.extraImagePrice !== undefined && t('Video input and output')}
+            </dt>
             <dd className='font-mono font-semibold'>
               {formatTaskUsageUnitPrice(row.price, dynamicPriceOptions)}
               <span className='text-muted-foreground ml-1 text-xs font-normal'>
@@ -130,6 +133,20 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
             </dd>
           </div>
         ))}
+        {videoRows[0]?.extraImagePrice !== undefined && (
+          <div className='flex items-baseline justify-between gap-2 py-1 text-sm'>
+            <dt className='text-muted-foreground'>
+              {t('Input images after the first five')}
+            </dt>
+            <dd className='font-mono font-semibold'>
+              {formatTaskUsageUnitPrice(
+                videoRows[0].extraImagePrice,
+                dynamicPriceOptions
+              )}{' '}
+              / {t('image')}
+            </dd>
+          </div>
+        )}
       </dl>
     )
   } else if (dynamicSummary) {
@@ -245,8 +262,26 @@ export const ModelCard = memo(function ModelCard(props: ModelCardProps) {
     )
   } else if (isTokenBased) {
     const prices: { type: PriceType; label: string }[] = [
-      { type: 'input', label: t('Input') },
-      { type: 'output', label: t('Output') },
+      {
+        type: 'input',
+        label:
+          model.model_name === 'minimax-h3-image'
+            ? t('Text input')
+            : t('Input'),
+      },
+      ...(model.model_name === 'minimax-h3-image' && model.image_ratio != null
+        ? [{ type: 'image' as const, label: t('Image input') }]
+        : []),
+      {
+        type: 'output',
+        label:
+          model.model_name === 'minimax-h3-image'
+            ? t('Image output')
+            : t('Output'),
+      },
+      ...(model.create_cache_ratio != null
+        ? [{ type: 'create_cache' as const, label: t('Cache write') }]
+        : []),
       ...(model.cache_ratio != null
         ? [{ type: 'cache' as const, label: t('Cached') }]
         : []),

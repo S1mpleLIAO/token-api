@@ -1,7 +1,7 @@
 import { strict as assert } from "assert";
 import {
   meta, native, buildContentRequest,
-  extractUsage,
+  extractUsage, extractUsageOnComplete,
   buildSubmitRequest,
   parseSubmitResponse,
   buildQueryRequest,
@@ -281,6 +281,17 @@ test("polling recognises cancellation and rejects unusable results", () => {
   }
   assert.throws(() => parseTaskResult({}, {output:{task_status:"Success",urls:[]}}));
   assert.throws(() => parseTaskResult({}, {output:{task_status:"Success",urls:["file:///tmp/media"]}}));
+});
+
+test("H3 charges only input images beyond five and reads measured input seconds", () => {
+  for (const n of [0, 5, 6, 9]) {
+    const content = Array.from({length:n}, () => ({type:"image_url"}));
+    const facts = extractUsage({model:"MiniMax-H3", requestBody:{input:{content}}});
+    assert.equal(facts.extra_images, Math.max(0, n - 5));
+  }
+  const complete = n => extractUsageOnComplete({model:"MiniMax-H3"}, {}, {usage:{input_video_duration:n}});
+  assert.deepEqual(complete(3.5), {input_seconds:3.5});
+  for (const bad of [undefined, -1, 999, "unknown"]) assert.equal(complete(bad), null);
 });
 
 // ── summary ───────────────────────────────────────────────

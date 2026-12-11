@@ -165,3 +165,33 @@ for (const [model, values] of Object.entries({
     }
   })
 }
+
+test('H3 shows both seconds and excess image prices', () => {
+  const priced = videoPricing({
+    id: 1,
+    model_name: 'MiniMax-H3',
+    quota_type: 0,
+    model_ratio: 0,
+    completion_ratio: 0,
+    enable_groups: ['default'],
+    billing_plugin_variants: [
+      {
+        plugin_key: 'media',
+        plugin_name: 'Media',
+        billing_expr:
+          'u("resolution_tier") == "2K" ? tier("2K", u("output_seconds") * 0.11506849315068493 + u("input_seconds") * 0.11506849315068493 + u("extra_images") * 0.028767123287671233) : tier("768p", u("output_seconds") * 0.0726027397260274 + u("input_seconds") * 0.0726027397260274 + u("extra_images") * 0.028767123287671233)',
+        billing_usage_schema: {
+          resolution_tier: { enum: ['768p', '2K'] },
+          input_seconds: { type: 'number', unit: 'second' },
+          output_seconds: { type: 'number', unit: 'second' },
+          extra_images: { type: 'number', unit: 'count' },
+        },
+      },
+    ],
+  })
+  const rows = videoPriceRows(priced)
+  expect(rows).toHaveLength(2)
+  expect(rows[0].price * 7.3).toBeCloseTo(0.53)
+  expect(rows[1].price * 7.3).toBeCloseTo(0.84)
+  expect((rows[0].extraImagePrice ?? 0) * 7.3).toBeCloseTo(0.21)
+})

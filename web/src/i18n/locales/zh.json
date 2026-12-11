@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Image output": "图像输出",
+    "Text input": "文本输入",
+    "Video input and output": "视频输入、输出",
+    "Input images after the first five": "第 6 张起的输入图片",
     "API guide": "API 接入指南",
     "Create API key": "创建令牌",
     "List available models": "查询可用模型",

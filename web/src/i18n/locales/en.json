@@ -1,5 +1,9 @@
 {
   "translation": {
+    "Image output": "Image output",
+    "Text input": "Text input",
+    "Video input and output": "Video input and output",
+    "Input images after the first five": "Input images after the first five",
     "API guide": "API guide",
     "Create API key": "Create API key",
     "List available models": "List available models",

@@ -205,6 +205,32 @@ func GetAndValidateResponsesCompactionRequest(c *gin.Context) (*dto.OpenAIRespon
 	return request, nil
 }
 
+// Count the documented image and images fields without retaining URLs in the price snapshot.
+func referenceImageCount(request *dto.ImageRequest) (int, error) {
+	var refs []string
+	if len(request.Images) > 0 {
+		if err := common.Unmarshal(request.Images, &refs); err != nil {
+			return 0, errors.New("images must be an array of strings")
+		}
+	}
+	if len(request.Image) > 0 && string(request.Image) != "null" {
+		var single string
+		if err := common.Unmarshal(request.Image, &single); err != nil || len(refs) > 0 {
+			return 0, errors.New("provide either image or images")
+		}
+		refs = append(refs, single)
+	}
+	if len(refs) > 3 {
+		return 0, errors.New("at most three reference images are allowed")
+	}
+	for _, ref := range refs {
+		if strings.TrimSpace(ref) == "" {
+			return 0, errors.New("empty reference image")
+		}
+	}
+	return len(refs), nil
+}
+
 func GetAndValidOpenAIImageRequest(c *gin.Context, relayMode int) (*dto.ImageRequest, error) {
 	imageRequest := &dto.ImageRequest{}
 
@@ -305,6 +331,11 @@ func GetAndValidOpenAIImageRequest(c *gin.Context, relayMode int) (*dto.ImageReq
 			return nil, fmt.Errorf("invalid image parameters: %w", err)
 		}
 		imageRequest.BillingParameters = parameters
+	}
+	if imageRequest.Model == "qwen-image-3.0" {
+		if _, err := referenceImageCount(imageRequest); err != nil {
+			return nil, err
+		}
 	}
 	if _, err := imageRequest.ImageCount(false); err != nil {
 		return nil, err

@@ -14,7 +14,7 @@ export const meta = {
   apiVersion: 1,
   key: "modelverse",
   name: "优刻得 ModelVerse 异步任务",
-  version: "1.0.8",
+  version: "1.0.9",
   author: { name: "S1mpleLIAO" },
   description: {
     en: "UCloud ModelVerse async tasks: Wan 3.0 video, MiniMax H3 video, IndexTTS 2.5 TTS",
@@ -31,6 +31,8 @@ export const meta = {
   usageSchema: {
     // video fields
     output_seconds:  { type: "number", unit: "second",     description: { en: "Video output unit price",  zh: "视频输出单价" } },
+    extra_images: { type: "number", unit: "count", unitLabel: { en: "image", zh: "张" },
+      description: { en: "Input image unit price after the first five", zh: "第 6 张起的输入图片单价" } },
     input_seconds:   { type: "number", unit: "second",     description: { en: "Video input unit price",   zh: "视频输入单价" } },
     resolution_tier: { enum: ["480p", "720p", "768p", "1080p", "2K"],
                        description: { en: "Video resolution tier", zh: "视频分辨率档位" } },
@@ -139,13 +141,42 @@ function speechText(req) {
   return text;
 }
 
+function h3Content(input) {
+  if (input.content !== undefined && !Array.isArray(input.content)) throw new Error("Expected input.content array");
+  const content = input.content ? input.content.slice() : [{type: "text", text: input.text || input.prompt}];
+  for (const field of ["first_image", "last_image"]) {
+    if (input[field]) content.push({type: "image_url", role: field.replace("image", "frame"), image_url: {url: input[field]}});
+  }
+  return content;
+}
+
+// Source video duration is available only on the completed upstream task.
+export function extractUsageOnComplete(task, result, body) {
+  if (!H3_MODELS.includes(task.upstreamModel || task.model)) return null;
+  const usage = body && body.usage;
+  if (!usage) return null;
+  const seconds = usage.input_video_duration;
+  if (typeof seconds !== "number" && typeof seconds !== "string") return null;
+  const duration = Number(seconds);
+  if (!Number.isFinite(duration) || duration < 0 || duration > 15) return null;
+  return {input_seconds: duration};
+}
+
 export function extractUsage(ctx) {
   if (ctx.usagePurpose === "billing_ratios") return null;
   const type = modelType(ctx.upstreamModel || ctx.model);
   const req = ctx.requestBody;
   if (type === "tts") return {tts_chars: Array.from(speechText(req)).length};
   const {duration, resolution} = videoParameters(type, req.parameters || {});
-  return {output_seconds: duration, resolution_tier: resolution.replace("P", "p")};
+  const facts = {output_seconds: duration, resolution_tier: resolution.replace("P", "p")};
+  if (type === "h3") {
+    const content = h3Content(req.input || {});
+    const images = content.filter(item => item.type === "image_url").length;
+    if (images > 9) throw new Error("MiniMax-H3 accepts at most 9 images");
+    facts.extra_images = Math.max(0, images - 5);
+    facts.input_seconds = 0;
+  }
+  return facts;
 }
 
 export function buildSubmitRequest(ctx) {
@@ -174,13 +205,10 @@ export function buildSubmitRequest(ctx) {
         if (params[key] !== undefined) parameters[key] = params[key];
       }
     } else {
-      const content = input.content ? input.content.slice() : [{type: "text", text: input.text || input.prompt}];
-      if (!Array.isArray(content) || content.filter(item => item.type === "text").length !== 1 ||
-          !content.some(item => item.type === "text" && typeof item.text === "string" && item.text.trim())) {
+      const content = h3Content(input);
+      const texts = content.filter(item => item.type === "text");
+      if (texts.length !== 1 || typeof texts[0].text !== "string" || !texts[0].text.trim()) {
         throw new Error("MiniMax-H3 requires exactly one non-empty text item");
-      }
-      for (const field of ["first_image", "last_image"]) {
-        if (input[field]) content.push({type: "image_url", role: field.replace("image", "frame"), image_url: {url: input[field]}});
       }
       parameters.ratio = params.ratio || (content.length === 1 ? "16:9" : "adaptive");
       if (params.aigc_watermark !== undefined) parameters.aigc_watermark = params.aigc_watermark;

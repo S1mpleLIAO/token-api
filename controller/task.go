@@ -471,6 +471,14 @@ func tasksToDto(tasks []*model.Task, fillUser bool, viewerRole int) []*dto.TaskD
 				item.FailReason = ""
 			}
 		}
+		if viewerRole < common.RoleAdminUser && task.Status == model.TaskStatusFailure && (task.Platform == "yingzuo" || task.Platform == "modelverse") {
+			item.Platform = "media"
+			item.ChannelId = 0
+			item.FailReason = "Task failed"
+			item.ResultURL = ""
+			item.Properties = model.Properties{OriginModelName: task.Properties.OriginModelName}
+			item.Data = nil
+		}
 		if viewerRole >= common.RoleAdminUser {
 			adminInfo := &dto.TaskAdminInfo{}
 			if execution := task.PrivateData.Execution; execution != nil {
@@ -532,8 +540,7 @@ func writeMediaTask(c *gin.Context, task *model.Task) {
 	case model.TaskStatusInProgress:
 		out["status"] = "in_progress"
 	case model.TaskStatusFailure:
-		out["status"] = "failed"
-		out["error"] = gin.H{"message": "Generation failed"}
+		out = middleware.MediaTaskFailure(c, task)
 	case model.TaskStatusSuccess:
 		artifacts, err := projectTaskArtifacts(task)
 		if err != nil || len(artifacts) != 1 {

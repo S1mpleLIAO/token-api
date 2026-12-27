@@ -118,6 +118,9 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 			abortTaskPluginRouteErrorDetail(c, http.StatusInternalServerError, "")
 			return
 		}
+		if mediaPlugin(pinned.Plugin.Meta.Key) {
+			protectMediaResponse(c)
+		}
 		c.Set(pluginruntime.ContextKeyPinnedPlugin, pluginruntime.PinnedPlugin{
 			Generation: pinned.Generation,
 			Plugin:     pinned.Plugin,
@@ -160,6 +163,13 @@ func PrepareTaskPluginRoute() gin.HandlerFunc {
 		}
 		bodyObject, _ := requestContext.Body.(map[string]any)
 		bodyKind, _ := bodyObject["kind"].(string)
+		if mediaPlugin(pinned.Plugin.Meta.Key) && pinned.Route.Type == pluginruntime.RouteTypeSubmit {
+			value, _ := bodyObject["value"].(map[string]any)
+			if issue := checkMediaBody(c, pinned.Plugin.Meta.Key, value, requestContext.BodyText, false); issue != nil {
+				rejectMedia(c, issue)
+				return
+			}
+		}
 		// Submit routes hand JSON and multipart bodies to the decoder, which
 		// rejects the kinds its vendor format does not use. A route scoped to
 		// models reads the model from a JSON body, so it takes JSON only.
@@ -992,6 +1002,9 @@ func RefreshTaskPluginRequest(c *gin.Context) *dto.TaskError {
 		if err != nil {
 			return service.TaskErrorWrapperLocal(err, "invalid_request", http.StatusBadRequest)
 		}
+		if err := recheckMedia(c, requestContext.Body, requestContext.BodyText, false); err != nil {
+			return err
+		}
 		requestContext.Params, requestContext.RequestBody = previous.Params, previous.RequestBody
 		if pinnedValue, exists := c.Get(pluginruntime.ContextKeyPinnedEndpoint); exists {
 			pinned, _ := pinnedValue.(pluginruntime.PinnedEndpoint)
@@ -1013,6 +1026,9 @@ func RefreshTaskPluginRequest(c *gin.Context) *dto.TaskError {
 	var requestBody map[string]any
 	if err := common.UnmarshalBodyReusable(c, &requestBody); err != nil {
 		return service.TaskErrorWrapperLocal(err, "invalid_request", invalidRequestStatus(err))
+	}
+	if err := recheckMedia(c, requestBody, nil, true); err != nil {
+		return err
 	}
 	c.Set("task_request", requestBody)
 	if pinnedValue, exists := c.Get(pluginruntime.ContextKeyPinnedPlugin); exists {
@@ -1486,10 +1502,20 @@ func renderTaskPluginQuery(
 			abortTaskPluginRouteError(c, http.StatusNotFound)
 			return
 		}
+		if !multiple {
+			if failure := MediaTaskFailure(c, task); failure != nil {
+				c.AbortWithStatusJSON(http.StatusOK, failure)
+				return
+			}
+		}
 		view, viewErr := service.BuildTaskPluginView(task)
 		if viewErr != nil {
 			abortTaskPluginRouteError(c, http.StatusInternalServerError)
 			return
+		}
+		if mediaPlugin(pinned.Plugin.Meta.Key) && task.Status == model.TaskStatusFailure {
+			view.FailReason = i18n.T(c, i18n.MsgMediaGenerationFailed)
+			view.Data = nil
 		}
 		views = append(views, view)
 	}
@@ -1628,6 +1654,17 @@ func WriteNativeReply(c *gin.Context, status int, value any) error {
 func RespondTaskPluginError(c *gin.Context, taskErr *dto.TaskError) bool {
 	if taskErr == nil {
 		return false
+	}
+	if w, ok := c.Writer.(*mediaWriter); ok {
+		status := taskErr.StatusCode
+		if status < 400 || status > 599 || (taskErr.Code == "fail_to_fetch_task" && (status == 401 || status == 403)) {
+			status = http.StatusBadGateway
+		}
+		if w.problem == nil {
+			w.problem = mediaFailure(status, taskErr.Code)
+		}
+		c.JSON(status, gin.H{})
+		return true
 	}
 	pinnedValue, exists := c.Get(pluginruntime.ContextKeyPinnedRoute)
 	pinned, ok := pinnedValue.(pluginruntime.PinnedRoute)
@@ -1799,6 +1836,9 @@ func logTaskPluginChannelDecision(c *gin.Context, channel *model.Channel, modelN
 func PrepareTaskPluginSubmit() gin.HandlerFunc {
 	return func(c *gin.Context) {
 		pluginKey := strings.TrimSpace(c.Param("key"))
+		if mediaPlugin(pluginKey) {
+			protectMediaResponse(c)
+		}
 		generation := pluginruntime.DefaultRegistry.Generation()
 		plugin, ok := generation.Get(pluginKey)
 		if !ok {
@@ -1845,6 +1885,12 @@ func PrepareTaskPluginSubmit() gin.HandlerFunc {
 				}
 				requestBody["model"] = folded
 				modelName = folded
+			}
+		}
+		if mediaPlugin(pluginKey) {
+			if issue := checkMediaBody(c, pluginKey, requestBody, nil, true); issue != nil {
+				rejectMedia(c, issue)
+				return
 			}
 		}
 		c.Set("task_request", requestBody)

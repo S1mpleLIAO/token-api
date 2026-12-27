@@ -17,7 +17,7 @@ function test(name, fn) {
 
 // meta
 test("meta.key is yingzuo", () => assert.equal(meta.key, "yingzuo"));
-test("meta.version is 1.2.0", () => assert.equal(meta.version, "1.2.0"));
+test("meta.version is 1.2.2", () => assert.equal(meta.version, "1.2.2"));
 test("meta.models has 10 entries", () => assert.equal(meta.models.length, 10));
 test("meta.models contains all resolutions for fast", () => {
   for (const r of ["480p","768p","1080p","4k"])
@@ -184,6 +184,53 @@ test("status returns the signed gateway URL and content uses nested provider dat
   const req = buildContentRequest({data, artifactKey:"video", clientRequest:{method:"GET"}});
   assert.equal(req.url, data.results[0].url);
   assert.equal(req.credentialless, true);
+});
+
+const contentContext = {
+  baseUrl: meta.baseUrl, apiKey: "test-key", taskId: "public-task", upstreamTaskId: "original",
+  artifactKey: "video", clientRequest: {method: "GET"},
+  data: {url: meta.baseUrl + "/v1/video/generations/original/content/0?signature=test&expires=1100"},
+};
+
+function withFetch(fetch, check) {
+  const previous = globalThis.utils;
+  globalThis.utils = {unixNow: () => 1000, fetch};
+  try { check(); } finally { globalThis.utils = previous; }
+}
+
+test("a fresh signed download can redirect without channel credentials, including through the queue", () => {
+  withFetch(() => assert.fail("unexpected refresh"), () => {
+    for (const baseUrl of [meta.baseUrl, "http://queue:8080"]) {
+      assert.deepEqual(buildContentRequest({...contentContext, baseUrl}),
+        {method:"GET", url:contentContext.data.url, credentialless:true});
+    }
+  });
+});
+
+test("expired and expiring links refresh just the original task and return an unsigned request for the signed file", () => {
+  for (const expires of [900, 1020]) {
+    const url = meta.baseUrl + "/file?expires=4600&signature=new";
+    const requests = [];
+    withFetch(req => {
+      requests.push(req);
+      return {status:200, body:{task_id:"original", status:"completed", results:[{url}]}};
+    }, () => {
+      const ctx = {...contentContext, clientRequest:{method:"HEAD"}, data:{url:meta.baseUrl + "/old?expires=" + expires + "&signature=test"}};
+      assert.deepEqual(buildContentRequest(ctx), {method:"GET", url, credentialless:true});
+      assert.deepEqual(requests, [{method:"GET", url:meta.baseUrl + "/v1/video/generations/original", headers:{Authorization:"Bearer test-key"}}]);
+    });
+  }
+});
+
+test("a failed refresh, mismatched task or unsafe result cannot replace an expired artifact", () => {
+  const ctx = {...contentContext, data:{url:meta.baseUrl + "/old?expires=900"}};
+  const ok = {task_id:"original", status:"completed", url:"https://cdn.example.com/new"};
+  for (const response of [
+    {status:403, body:ok}, {status:200, body:{...ok, task_id:"other"}},
+    {status:200, body:{...ok, status:"queued"}}, {status:200, body:{...ok, url:"http://invalid.example/file"}},
+  ]) {
+    withFetch(() => response, () => assert.throws(() => buildContentRequest(ctx)));
+  }
 });
 
 // listArtifacts

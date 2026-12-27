@@ -518,6 +518,23 @@ func videoFetchByIDRespBodyBuilder(c *gin.Context) (respBody []byte, taskResp *d
 
 	isOpenAIVideoAPI := strings.HasPrefix(c.Request.RequestURI, "/v1/videos/")
 
+	if failure := middleware.MediaTaskFailure(c, originTask); failure != nil {
+		if !isOpenAIVideoAPI {
+			// Keep the legacy lookup envelope for clients that read data.status.
+			failure["code"] = "success"
+			failure["message"] = ""
+			failure["data"] = gin.H{
+				"task_id": originTask.TaskID, "status": originTask.Status, "progress": originTask.Progress,
+				"fail_reason": i18n.T(c, i18n.MsgMediaGenerationFailed),
+			}
+		}
+		respBody, err = common.Marshal(failure)
+		if err != nil {
+			return nil, service.TaskErrorWrapperLocal(errors.New("task response unavailable"), "marshal_response_failed", http.StatusInternalServerError)
+		}
+		return respBody, nil
+	}
+
 	// Gemini/Vertex 支持实时查询：用户 fetch 时直接从上游拉取最新状态
 	if realtimeResp := tryRealtimeFetch(originTask, isOpenAIVideoAPI); len(realtimeResp) > 0 {
 		respBody = realtimeResp

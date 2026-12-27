@@ -135,3 +135,22 @@ func TestTaskLogDTOKeepsFailureReasonAndDoesNotMarkPluginTaskLegacy(t *testing.T
 	assert.Empty(t, pluginView.ResultURL)
 	assert.Empty(t, pluginView.FailReason)
 }
+
+func TestMediaTaskLogProtectsUserFailureDetails(t *testing.T) {
+	task := &model.Task{
+		TaskID: "task_visible", Platform: "modelverse", ChannelId: 10, Status: model.TaskStatusFailure, Quota: 77,
+		Properties: model.Properties{UpstreamModelName: "private-name", OriginModelName: "MiniMax-H3"},
+		FailReason: "https://private-service.invalid", Data: []byte(`{"detail":"private-detail"}`),
+		PrivateData: model.TaskPrivateData{ResultURL: "https://private-file.invalid"},
+	}
+	user := tasksToDto([]*model.Task{task}, false, common.RoleCommonUser)[0]
+	data, err := common.Marshal(user)
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "private-")
+	assert.NotContains(t, string(data), "modelverse")
+	assert.Equal(t, "task_visible", user.TaskID)
+	assert.Equal(t, 77, user.Quota)
+	assert.Equal(t, "Task failed", user.FailReason)
+	admin := tasksToDto([]*model.Task{task}, false, common.RoleAdminUser)[0]
+	assert.Equal(t, "https://private-service.invalid", admin.FailReason)
+}

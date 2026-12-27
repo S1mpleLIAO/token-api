@@ -1,5 +1,7 @@
 package constant
 
+import "strings"
+
 type TaskPlatform string
 
 const (
@@ -34,4 +36,19 @@ func NormalizeTaskAction(action string) string {
 		return canonical
 	}
 	return action
+}
+
+// MediaTaskPlugin identifies the public video and speech catalog. Routing
+// and user-visible failure logs must agree on the models covered.
+func MediaTaskPlugin(name string) string {
+	switch name {
+	case "IndexTTS-2.5", "MiniMax-H3", "wan3.0-video":
+		return "modelverse"
+	case "minimax-h3-fast", "minimax-h3-cinema":
+		return "yingzuo"
+	}
+	if strings.HasPrefix(name, "video-minimaxH3-") {
+		return "yingzuo"
+	}
+	return ""
 }

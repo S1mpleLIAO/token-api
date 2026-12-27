@@ -121,3 +121,30 @@ const (
 	MsgChannelUpstreamUpdateFailedChannels  = "channel.upstream_update_failed_channels"
 	MsgChannelUpstreamUpdateMoreOmitted     = "channel.upstream_update_more_omitted"
 )
+
+// Public media API errors
+const (
+	MsgMediaTaskServiceError     = "media.task_service_error"
+	MsgMediaInsufficientQuota    = "media.insufficient_quota"
+	MsgMediaModelUnavailable     = "media.model_unavailable"
+	MsgMediaTaskRejected         = "media.task_rejected"
+	MsgMediaAuthenticationFailed = "media.authentication_failed"
+	MsgMediaPermissionDenied     = "media.permission_denied"
+	MsgMediaTaskNotFound         = "media.task_not_found"
+	MsgMediaRequestConflict      = "media.request_conflict"
+	MsgMediaRequestTooLarge      = "media.request_too_large"
+	MsgMediaRateLimitExceeded    = "media.rate_limit_exceeded"
+	MsgMediaModelServiceError    = "media.model_service_error"
+	MsgMediaTaskTimeout          = "media.task_timeout"
+	MsgMediaInvalidRequest       = "media.invalid_request"
+	MsgMediaGenerationFailed     = "media.generation_failed"
+	MsgMediaInvalidResolution    = "media.invalid_resolution"
+	MsgMediaMisplacedResolution  = "media.misplaced_resolution"
+	MsgMediaGenericResolution    = "media.generic_resolution"
+	MsgMediaGenericVideoField    = "media.generic_video_field"
+	MsgMediaMissingParameter     = "media.missing_parameter"
+	MsgMediaUnknownParameter     = "media.unknown_parameter"
+	MsgMediaInvalidParameter     = "media.invalid_parameter"
+	MsgMediaAllowedValues        = "media.allowed_values"
+	MsgMediaDuplicateResolution  = "media.duplicate_resolution"
+)

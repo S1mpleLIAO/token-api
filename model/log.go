@@ -112,10 +112,35 @@ func assignDisplayLogIds(logs []*Log, startIdx int) {
 	}
 }
 
+// User and token log views, including exports, must not re-expose raw
+// failure details that are hidden from the submission and query APIs.
+func formatUserLog(log *Log) {
+	log.ChannelName = ""
+	log.Other = formatLogOtherJSON(log.Other, logOtherVisibilityUser)
+	if (log.Type != LogTypeRefund && log.Type != LogTypeError) || constant.MediaTaskPlugin(log.ModelName) == "" {
+		return
+	}
+	var other map[string]common.RawMessage
+	_ = common.UnmarshalJsonStr(log.Other, &other)
+	if log.Type == LogTypeRefund && other["reason"] == nil {
+		// A settlement credit for a successful task is not a failure.
+		return
+	}
+	log.UpstreamRequestId = ""
+	log.ChannelId = 0
+	log.Content = "Task failed"
+	public := map[string]any{}
+	for _, key := range []string{"task_id", "is_task", "model_price", "group_ratio", "model_ratio", "usage_facts", "actual_quota", "pre_consumed_quota"} {
+		if v, ok := other[key]; ok {
+			public[key] = v
+		}
+	}
+	log.Other = common.MapToJsonStr(public)
+}
+
 func formatUserLogs(logs []*Log, startIdx int) {
 	for i := range logs {
-		logs[i].ChannelName = ""
-		logs[i].Other = formatLogOtherJSON(logs[i].Other, logOtherVisibilityUser)
+		formatUserLog(logs[i])
 	}
 	assignDisplayLogIds(logs, startIdx)
 }
@@ -657,8 +682,7 @@ func StreamUserLogs(ctx context.Context, userId int, filter LogFilter, fn func(*
 	return streamLogs(tx, "logs.id desc", func(log *Log) error {
 		count++
 		log.Id = count
-		log.ChannelName = ""
-		log.Other = formatLogOtherJSON(log.Other, logOtherVisibilityUser)
+		formatUserLog(log)
 		return fn(log)
 	})
 }

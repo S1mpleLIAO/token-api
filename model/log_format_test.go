@@ -242,3 +242,20 @@ func TestLogFormattingPreservesLargeIntegerLexemes(t *testing.T) {
 		assert.Equal(t, unprivileged, adminLogs[0].Other)
 	})
 }
+
+func TestMediaFailureLogPreservesRefundWithoutDiagnostics(t *testing.T) {
+	logs := []*Log{
+		{Type: LogTypeRefund, Quota: 30, RequestId: "public", UpstreamRequestId: "private-id", ModelName: "MiniMax-H3", Other: `{"task_id":"task_visible","reason":"private-reason","channel_name":"private-service"}`},
+		{Type: LogTypeError, ModelName: "IndexTTS-2.5", Content: "private-error", Other: `{"detail":"private-detail"}`},
+		{Type: LogTypeRefund, ModelName: "MiniMax-H3", Content: "settled", Other: `{"actual_quota":5}`},
+	}
+	formatUserLogs(logs, 0)
+	data, err := common.Marshal(logs)
+	require.NoError(t, err)
+	assert.NotContains(t, string(data), "private-")
+	assert.Equal(t, "public", logs[0].RequestId)
+	assert.Equal(t, 30, logs[0].Quota)
+	assert.JSONEq(t, `{"task_id":"task_visible"}`, logs[0].Other)
+	assert.Equal(t, "settled", logs[2].Content)
+	assert.JSONEq(t, `{"actual_quota":5}`, logs[2].Other)
+}

@@ -18,7 +18,7 @@ export const meta = {
   apiVersion: 1,
   key: "yingzuo",
   name: "影作视频",
-  version: "1.2.0",
+  version: "1.2.2",
   author: { name: "S1mpleLIAO" },
   description: { en: "Yingzuo MiniMax H3 video generation — selectable resolution", zh: "影作 MiniMax H3 视频生成，按分辨率分档" },
   baseUrl: "https://api.shanju.media",
@@ -160,6 +160,22 @@ export function listArtifacts(task) {
 
 export function buildContentRequest(ctx) {
   if (ctx.artifactKey !== "video") throw new Error("artifact_not_found");
-  const url = videoUrl(ctx.data);
-  return { method: ctx.clientRequest.method, url, credentialless: !url.startsWith(meta.baseUrl + "/") };
+  let url = videoUrl(ctx.data);
+  // The task outlives the signed URL. Reuse a fresh link, allowing for clock
+  // skew and the redirect, otherwise re-query only the original upstream ID.
+  const query = url.split("?")[1] || "";
+  const expiry = query.split("&").find(item => item.startsWith("expires="));
+  if (expiry && Number(expiry.slice(8)) <= utils.unixNow() + 30) {
+    const taskId = ctx.upstreamTaskId;
+    if (!taskId || !ctx.apiKey || !ctx.baseUrl) throw new Error("Missing video refresh context");
+    const response = utils.fetch(buildQueryRequest({baseUrl: ctx.baseUrl, apiKey: ctx.apiKey, taskId}));
+    if (response.status !== 200) throw new Error("Video link refresh failed");
+    const result = parseTaskResult({taskId}, response.body);
+    if (result.status !== "SUCCESS") throw new Error("Video is not ready");
+    url = result.url;
+  }
+
+  // The signed GET redirects to storage. Only the status request above uses
+  // credentials. For HEAD the gateway sends the client just the GET headers.
+  return { method: "GET", url, credentialless: true };
 }
